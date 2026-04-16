@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary-light: #fde047;
+  --color-primary: #eab308;
+  --color-primary-dark: #ca8a04;
+  --color-background: #0f172a;
+  --color-surface: #1e293b;
+  --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-ken-burns: ken-burns 40s ease-in-out infinite alternate;
+  
+  /* Fluid Scaling Tokens */
+  --text-fluid-h1: clamp(2.5rem, 5vw + 1rem, 8rem);
+  --text-fluid-h2: clamp(2rem, 4vw + 0.8rem, 5rem);
+  --text-fluid-p: clamp(0.9rem, 0.5vw + 0.7rem, 1.2rem);
+  
+  --container-tv-max: 1600px;
+}
+
+@keyframes ken-burns {
+  0% {
+    transform: scale(1) translate(0, 0);
+  }
+
+  100% {
+    transform: scale(1.07) translate(-1%, -1%);
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-gray-100 font-sans antialiased overflow-x-hidden;
+    /* Remover zoom fixo para usar escala fluida nativa */
+    
+    /* Soft premium gradient background */
+    background-image: radial-gradient(circle at 15% 50%, rgba(234, 179, 8, 0.08), transparent 40%),
+      radial-gradient(circle at 85% 30%, rgba(202, 138, 4, 0.05), transparent 40%);
+    background-attachment: fixed;
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply bg-background/40 backdrop-blur-xl border border-white/5 shadow-[0_8px_32px_0_rgba(0,0,0,0.5)];
+  }
+
+  .glass-card {
+    @apply bg-surface/60 backdrop-blur-lg border border-white/10 shadow-xl;
+  }
+
+  /* Text gradient utility for titles */
+  .text-gradient {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-yellow-300 via-primary to-yellow-600;
+  }
+
+  .text-gradient-silver {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-gray-100 via-gray-300 to-gray-500;
+  }
+
+  /* Responsive Utils */
+  .fluid-h1 { font-size: var(--text-fluid-h1); line-height: 1.1; }
+  .fluid-h2 { font-size: var(--text-fluid-h2); line-height: 1.2; }
+  .fluid-p { font-size: var(--text-fluid-p); }
+
+  .tv-container {
+    max-width: var(--container-tv-max);
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* Performance optimization for mobile */
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Mobile hardware acceleration */
+  .gpu-fast {
+    will-change: transform, opacity, filter;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+  }
+}
