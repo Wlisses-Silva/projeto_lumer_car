@@ -41,6 +41,16 @@
       radial-gradient(circle at 85% 30%, rgba(202, 138, 4, 0.05), transparent 40%);
     background-attachment: fixed;
   }
+
+  /* Reset para inputs e selects terem texto escuro por padrão */
+  input, select, textarea, option {
+    @apply text-slate-900;
+  }
+
+  /* Placeholder contrast */
+  input::placeholder, textarea::placeholder {
+    @apply text-slate-400;
+  }
 }
 
 @layer utilities {

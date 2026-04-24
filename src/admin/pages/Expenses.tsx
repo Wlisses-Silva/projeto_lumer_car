@@ -1,20 +1,32 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 import { 
   Plus, 
   Trash2, 
   Receipt, 
   Search,
   Filter,
-  DollarSign
+  DollarSign,
+  Edit2
 } from 'lucide-react';
-import { useAdminStore, ExpenseCategory } from '../../stores/useAdminStore';
+import { useAdminStore, type Expense } from '../../stores/useAdminStore';
+import type { ExpenseCategory } from '../../stores/useAdminStore';
+import Modal from '../../components/Modal';
 
 export default function Expenses() {
-  const { expenses, addExpense, deleteExpense } = useAdminStore();
+  const { expenses, addExpense, deleteExpense, updateExpense } = useAdminStore();
   const [searchTerm, setSearchTerm] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
 
   const categories: ExpenseCategory[] = ['Produtos', 'Aluguel', 'Salário', 'Outros'];
+
+  // Form State
+  const [formData, setFormData] = useState({
+    description: '',
+    value: 0,
+    category: 'Outros' as ExpenseCategory,
+    date: new Date().toISOString().split('T')[0]
+  });
 
   const filteredExpenses = expenses.filter(e => 
     e.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -28,6 +40,43 @@ export default function Expenses() {
     'Aluguel': 'bg-rose-100 text-rose-700',
     'Salário': 'bg-amber-100 text-amber-700',
     'Outros': 'bg-slate-100 text-slate-700'
+  };
+
+  const handleOpenModal = (expense?: Expense) => {
+    if (expense) {
+      setEditingExpense(expense);
+      setFormData({
+        description: expense.description,
+        value: expense.value,
+        category: expense.category,
+        date: expense.date.includes('/') ? expense.date.split('/').reverse().join('-') : expense.date
+      });
+    } else {
+      setEditingExpense(null);
+      setFormData({
+        description: '',
+        value: 0,
+        category: 'Outros',
+        date: new Date().toISOString().split('T')[0]
+      });
+    }
+    setIsModalOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingExpense) {
+      await updateExpense(editingExpense.id, formData);
+    } else {
+      await addExpense(formData);
+    }
+    setIsModalOpen(false);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (confirm('Deseja realmente excluir esta despesa?')) {
+      await deleteExpense(id);
+    }
   };
 
   return (
@@ -49,16 +98,7 @@ export default function Expenses() {
             </div>
           </div>
           <button 
-            onClick={() => {
-              const id = Math.random().toString(36).substr(2, 9);
-              addExpense({
-                id,
-                description: 'Nova Despesa',
-                value: 0,
-                category: 'Outros',
-                date: new Date().toLocaleDateString('pt-BR')
-              });
-            }}
+            onClick={() => handleOpenModal()}
             className="bg-slate-900 text-white px-6 py-3 rounded-2xl font-bold flex items-center gap-2 hover:bg-slate-800 transition-all shadow-lg shadow-slate-900/10"
           >
             <Plus className="w-5 h-5" />
@@ -122,12 +162,20 @@ export default function Expenses() {
                       <span className="text-sm font-bold text-rose-600">R$ {expense.value.toLocaleString('pt-BR')}</span>
                     </td>
                     <td className="px-8 py-6 text-right">
-                      <button 
-                        onClick={() => deleteExpense(expense.id)}
-                        className="p-2 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-all"
-                      >
-                        <Trash2 className="w-5 h-5" />
-                      </button>
+                      <div className="flex justify-end gap-2">
+                        <button 
+                          onClick={() => handleOpenModal(expense)}
+                          className="p-2 hover:bg-blue-50 text-slate-400 hover:text-blue-600 rounded-lg transition-all"
+                        >
+                          <Edit2 className="w-5 h-5" />
+                        </button>
+                        <button 
+                          onClick={() => handleDelete(expense.id)}
+                          className="p-2 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-all"
+                        >
+                          <Trash2 className="w-5 h-5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -136,6 +184,70 @@ export default function Expenses() {
           </table>
         </div>
       </div>
+
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingExpense ? 'Editar Despesa' : 'Nova Despesa'}
+      >
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-2">
+            <label className="text-sm font-bold text-slate-700">Descrição</label>
+            <input
+              required
+              type="text"
+              placeholder="Ex: Compra de Shampoo Automotivo"
+              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-primary"
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="text-sm font-bold text-slate-700">Valor (R$)</label>
+              <input
+                required
+                type="number"
+                step="0.01"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-primary"
+                value={formData.value}
+                onChange={(e) => setFormData({ ...formData, value: parseFloat(e.target.value) || 0 })}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-bold text-slate-700">Data</label>
+              <input
+                required
+                type="date"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-primary"
+                value={formData.date}
+                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-bold text-slate-700">Categoria</label>
+            <select
+              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-primary"
+              value={formData.category}
+              onChange={(e) => setFormData({ ...formData, category: e.target.value as ExpenseCategory })}
+            >
+              {categories.map(cat => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="submit"
+            className="w-full bg-slate-900 text-white py-4 rounded-2xl font-bold hover:bg-slate-800 transition-all shadow-lg shadow-slate-900/10 mt-4"
+          >
+            {editingExpense ? 'Salvar Alterações' : 'Registrar Despesa'}
+          </button>
+        </form>
+      </Modal>
     </div>
   );
 }

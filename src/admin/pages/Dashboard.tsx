@@ -1,3 +1,4 @@
+import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { 
   TrendingUp, 
@@ -17,48 +18,92 @@ import {
   ResponsiveContainer 
 } from 'recharts';
 import { useAdminStore } from '../../stores/useAdminStore';
+import { parseBrazilianDate, getDateRange, isWithinRange, getDaysInRange, formatGraphDateKey } from '../../utils/dateUtils';
+
+type FilterType = 'Hoje' | '7 dias' | '30 dias' | 'Este Mês';
 
 export default function Dashboard() {
   const { history, expenses } = useAdminStore();
-  
-  const totalRevenue = history.reduce((acc, curr) => acc + curr.totalValue, 0);
-  const totalExpenses = expenses.reduce((acc, curr) => acc + curr.value, 0);
-  const realProfit = totalRevenue - totalExpenses;
+  const [filter, setFilter] = useState<FilterType>('30 dias');
 
-  const data = [
-    { name: 'Seg', faturamento: 450, despesas: 150, lucro: 300 },
-    { name: 'Ter', faturamento: 600, despesas: 180, lucro: 420 },
-    { name: 'Qua', faturamento: 300, despesas: 90, lucro: 210 },
-    { name: 'Qui', faturamento: 800, despesas: 240, lucro: 560 },
-    { name: 'Sex', faturamento: 950, despesas: 290, lucro: 660 },
-    { name: 'Sáb', faturamento: 1100, despesas: 330, lucro: 770 },
-  ];
-  
+  const { filteredHistory, totalRevenue, totalExpenses, realProfit, data } = useMemo(() => {
+    const { start, end } = getDateRange(filter);
+
+    // Filtrar dados dentro do range
+    const fHistory = history.filter(item => isWithinRange(parseBrazilianDate(item.date), start, end));
+    const fExpenses = expenses.filter(item => isWithinRange(parseBrazilianDate(item.date), start, end));
+
+    // Totais Brutos
+    const tRevenue = fHistory.reduce((acc, curr) => acc + curr.totalValue, 0);
+    const tExpenses = fExpenses.reduce((acc, curr) => acc + curr.value, 0);
+    const profit = tRevenue - tExpenses;
+
+    // Gerar chaves do gráfico com base no range
+    const days = getDaysInRange(start, end, filter);
+    
+    // Inicializar o array de dados para o gráfico com 0 para todos os dias do range
+    const groupedData = days.reduce((acc, dayString) => {
+        acc[dayString] = { name: dayString, faturamento: 0, despesas: 0, lucro: 0 };
+        return acc;
+    }, {} as Record<string, any>);
+
+    // Popular faturamento
+    fHistory.forEach(item => {
+        const itemDate = parseBrazilianDate(item.date);
+        const key = formatGraphDateKey(itemDate, filter);
+        if (groupedData[key]) {
+            groupedData[key].faturamento += item.totalValue;
+        }
+    });
+
+    // Popular despesas
+    fExpenses.forEach(item => {
+        const itemDate = parseBrazilianDate(item.date);
+        const key = formatGraphDateKey(itemDate, filter);
+         if (groupedData[key]) {
+            groupedData[key].despesas += item.value;
+        }
+    });
+
+    // Calcular lucro diário
+    Object.values(groupedData).forEach((item: any) => {
+        item.lucro = item.faturamento - item.despesas;
+    });
+
+    return {
+        filteredHistory: fHistory,
+        totalRevenue: tRevenue,
+        totalExpenses: tExpenses,
+        realProfit: profit,
+        data: Object.values(groupedData)
+    };
+  }, [history, expenses, filter]);
+
   const stats = [
     { 
       label: 'Faturamento Bruto', 
-      value: `R$ ${totalRevenue.toLocaleString('pt-BR')}`, 
-      change: '+12%', 
+      value: `R$ ${totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 
+      change: '+12%', // Aqui poderíamos calcular variação c/ período anterior
       icon: DollarSign,
       color: 'bg-emerald-50 text-emerald-600'
     },
     { 
       label: 'Lucro Real', 
-      value: `R$ ${realProfit.toLocaleString('pt-BR')}`, 
+      value: `R$ ${realProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 
       change: '+8%', 
       icon: TrendingUp,
       color: 'bg-blue-50 text-blue-600'
     },
     { 
       label: 'Total Despesas', 
-      value: `R$ ${totalExpenses.toLocaleString('pt-BR')}`, 
+      value: `R$ ${totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 
       change: '+15%', 
       icon: BarChart3,
       color: 'bg-rose-50 text-rose-600'
     },
     { 
       label: 'Ticket Médio', 
-      value: `R$ ${history.length > 0 ? (totalRevenue / history.length).toFixed(2) : '0,00'}`, 
+      value: `R$ ${filteredHistory.length > 0 ? (totalRevenue / filteredHistory.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`, 
       change: '+2%', 
       icon: CreditCard,
       color: 'bg-orange-50 text-orange-600'
@@ -74,18 +119,19 @@ export default function Dashboard() {
           <p className="text-slate-500 mt-1">Acompanhe a saúde financeira real da Lumer Car.</p>
         </div>
         
-        <div className="flex items-center gap-2 bg-white p-1 rounded-2xl shadow-sm border border-slate-200">
-          {['Hoje', '7 dias', '30 dias', 'Este Mês'].map((label) => (
+        <div className="flex items-center gap-2 bg-white p-1 rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          {(['Hoje', '7 dias', '30 dias', 'Este Mês'] as FilterType[]).map((label) => (
             <button 
               key={label}
-              className={`px-4 py-2 text-sm font-semibold rounded-xl transition-all ${
-                label === '7 dias' ? 'bg-slate-900 text-white shadow-md' : 'text-slate-500 hover:text-slate-900'
+              onClick={() => setFilter(label)}
+              className={`px-4 py-2 text-sm font-semibold rounded-xl transition-all whitespace-nowrap ${
+                filter === label ? 'bg-slate-900 text-white shadow-md' : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               {label}
             </button>
           ))}
-          <button className="p-2 ml-2 hover:bg-slate-50 rounded-lg text-slate-400">
+          <button className="p-2 ml-2 hover:bg-slate-50 rounded-lg text-slate-400 shrink-0">
             <CalendarIcon className="w-5 h-5" />
           </button>
         </div>
@@ -122,12 +168,12 @@ export default function Dashboard() {
         animate={{ opacity: 1, scale: 1 }}
         className="bg-white p-8 rounded-[2.5rem] border border-slate-200 shadow-sm"
       >
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
           <div>
             <h2 className="text-xl font-outfit font-bold text-slate-900">Desempenho Financeiro</h2>
-            <p className="text-slate-500 text-sm">Análise detalhada de entradas vs saídas.</p>
+            <p className="text-slate-500 text-sm">Análise detalhada de entradas vs saídas ({filter.toLowerCase()}).</p>
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex items-center flex-wrap gap-4 md:gap-6">
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded-full bg-slate-900" />
               <span className="text-xs font-bold text-slate-600">Faturamento</span>
@@ -172,8 +218,10 @@ export default function Dashboard() {
                 axisLine={false} 
                 tickLine={false} 
                 tick={{ fill: '#94a3b8', fontSize: 12, fontWeight: 600 }}
+                tickFormatter={(value) => `R$ ${value}`}
               />
               <Tooltip 
+                formatter={(value: any) => [`R$ ${Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, '']}
                 contentStyle={{ 
                   borderRadius: '24px', 
                   border: 'none', 

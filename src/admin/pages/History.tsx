@@ -3,25 +3,43 @@ import {
   Search, 
   Calendar as CalendarIcon, 
   Download, 
-  ChevronRight,
-  Filter
+  Filter,
+  Trash2
 } from 'lucide-react';
 import { useAdminStore } from '../../stores/useAdminStore';
 
 export default function History() {
-  const { history, clients, services } = useAdminStore();
+  const { history, clients, services, deleteAppointment } = useAdminStore();
   const [searchTerm, setSearchTerm] = useState('');
 
-  const filteredHistory = history.filter(h => {
-    const client = clients.find(c => c.id === h.clientId);
-    const service = services.find(s => s.id === h.serviceId);
-    return (
-      client?.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      service?.name.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  });
+  const statusColors: Record<string, string> = {
+    'Finalizado': 'bg-emerald-100 text-emerald-700 border-emerald-200',
+    'Serviço Finalizado': 'bg-emerald-100 text-emerald-700 border-emerald-200',
+    'Cancelado': 'bg-rose-100 text-rose-700 border-rose-200'
+  };
 
-  const totalRevenue = history.reduce((acc, curr) => acc + curr.totalValue, 0);
+  const filteredHistory = history
+    .filter(h => {
+      const client = clients.find(c => c.id === h.clientId);
+      const service = services.find(s => s.id === h.serviceId);
+      return (
+        client?.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        service?.name.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+    })
+    .sort((a, b) => {
+      const dateA = new Date(`${a.date}T${a.time}`);
+      const dateB = new Date(`${b.date}T${b.time}`);
+      return dateB.getTime() - dateA.getTime();
+    });
+
+  const totalRevenue = filteredHistory.reduce((acc, curr) => acc + curr.totalValue, 0);
+
+  const handleDelete = async (id: string) => {
+    if (confirm('Deseja excluir permanentemente este registro do histórico?')) {
+      await deleteAppointment(id);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -74,7 +92,7 @@ export default function History() {
                 <th className="px-8 py-5 text-xs uppercase font-bold text-slate-500 tracking-wider">Serviço</th>
                 <th className="px-8 py-5 text-xs uppercase font-bold text-slate-500 tracking-wider">Veículo</th>
                 <th className="px-8 py-5 text-xs uppercase font-bold text-slate-500 tracking-wider">Valor</th>
-                <th className="px-8 py-5 text-xs uppercase font-bold text-slate-500 tracking-wider text-right">Ações</th>
+                <th className="px-8 py-5 text-xs uppercase font-bold text-slate-500 tracking-wider text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
@@ -123,9 +141,9 @@ export default function History() {
                         <span className="text-sm font-bold text-slate-900">R$ {entry.totalValue}</span>
                       </td>
                       <td className="px-8 py-6 text-right">
-                        <button className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-900 rounded-lg transition-all">
-                          <ChevronRight className="w-5 h-5" />
-                        </button>
+                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${statusColors[entry.status] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+                          {entry.status}
+                        </span>
                       </td>
                     </tr>
                   );

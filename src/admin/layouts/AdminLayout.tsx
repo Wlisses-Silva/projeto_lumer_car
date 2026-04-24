@@ -1,8 +1,15 @@
+import { useEffect } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Calendar, History, Users, Settings, LogOut, Receipt } from 'lucide-react';
+import { useAdminStore } from '../../stores/useAdminStore';
 
 export default function AdminLayout() {
   const location = useLocation();
+  const fetchInitialData = useAdminStore((state) => state.fetchInitialData);
+
+  useEffect(() => {
+    fetchInitialData();
+  }, [fetchInitialData]);
   
   const menuItems = [
     { icon: LayoutDashboard, label: 'Dashboard', href: '/admin' },
